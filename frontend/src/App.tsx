@@ -1,0 +1,104 @@
+import { useCallback, useState } from "react";
+import { ChatSidebar } from "./components/ChatSidebar";
+import { ChatWindow } from "./components/ChatWindow";
+import { DocumentPanel } from "./components/DocumentPanel";
+import { TooltipProvider } from "./components/ui/tooltip";
+import { useConversations } from "./hooks/use-conversations";
+import { useDocument } from "./hooks/use-document";
+import { useDocuments } from "./hooks/use-documents";
+import { useMessages } from "./hooks/use-messages";
+
+export default function App() {
+	const {
+		conversations,
+		selectedId,
+		loading: conversationsLoading,
+		create,
+		select,
+		remove,
+		refresh: refreshConversations,
+	} = useConversations();
+
+	const {
+		messages,
+		loading: messagesLoading,
+		error: messagesError,
+		streaming,
+		streamingContent,
+		send,
+	} = useMessages(selectedId);
+
+	const {
+		documents: conversationDocs,
+		upload,
+		refresh: refreshDocument,
+	} = useDocument(selectedId);
+
+	const { documents: allDocuments, loading: documentsLoading } =
+		useDocuments(conversations);
+
+	const handleSend = useCallback(
+		async (content: string) => {
+			await send(content);
+			refreshConversations();
+		},
+		[send, refreshConversations],
+	);
+
+	const handleUpload = useCallback(
+		async (file: File) => {
+			const doc = await upload(file);
+			if (doc) {
+				refreshDocument();
+				refreshConversations();
+			}
+		},
+		[upload, refreshDocument, refreshConversations],
+	);
+
+	const handleCreate = useCallback(async () => {
+		await create();
+	}, [create]);
+
+	// Page navigation from citation refs — use a counter to allow
+	// clicking the same page ref twice (re-triggers the highlight).
+	const [pageTarget, setPageTarget] = useState<{ page: number; seq: number } | null>(null);
+	const handlePageRef = useCallback((page: number) => {
+		setPageTarget((prev) => ({ page, seq: (prev?.seq ?? 0) + 1 }));
+	}, []);
+
+	return (
+		<TooltipProvider delayDuration={200}>
+			<div className="flex h-screen bg-neutral-50">
+				<ChatSidebar
+					conversations={conversations}
+					selectedId={selectedId}
+					loading={conversationsLoading}
+					onSelect={select}
+					onCreate={handleCreate}
+					onDelete={remove}
+				/>
+
+				<ChatWindow
+					messages={messages}
+					loading={messagesLoading}
+					error={messagesError}
+					streaming={streaming}
+					streamingContent={streamingContent}
+					hasDocument={conversationDocs.length > 0}
+					conversationId={selectedId}
+					onSend={handleSend}
+					onUpload={handleUpload}
+					onPageRef={handlePageRef}
+				/>
+
+				<DocumentPanel
+					conversationDocs={conversationDocs}
+					allDocuments={allDocuments}
+					documentsLoading={documentsLoading}
+					targetPage={pageTarget}
+				/>
+			</div>
+		</TooltipProvider>
+	);
+}
