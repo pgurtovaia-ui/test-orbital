@@ -72,6 +72,6 @@ We've included sample legal documents in `sample-docs/` for testing.
 
 1. analysis files in the `data/` directory
 
-2. implemented.md - list of features which were implemented
+2. DECISIONS.md - list of features which were implemented
 
 3. improvements.md - list of potential improvements that were not implemented due to time constraints
