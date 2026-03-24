@@ -5,6 +5,7 @@ import {
 	FileText,
 	Library,
 	Loader2,
+	X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Document as PDFDocument, Page, pdfjs } from "react-pdf";
@@ -27,16 +28,14 @@ const DEFAULT_WIDTH = 400;
 
 interface DocumentPanelProps {
 	conversationDocs: Document[];
-	allDocuments: Document[];
-	documentsLoading: boolean;
 	targetPage?: { page: number; seq: number } | null;
+	onClose?: () => void;
 }
 
 export function DocumentPanel({
 	conversationDocs,
-	allDocuments,
-	documentsLoading,
 	targetPage,
+	onClose,
 }: DocumentPanelProps) {
 	const [activeTab, setActiveTab] = useState("viewer");
 	const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
@@ -102,17 +101,18 @@ export function DocumentPanel({
 		[width],
 	);
 
-	const pdfPageWidth = width - 48;
+	const containerWidth = containerRef.current?.clientWidth ?? width;
+	const pdfPageWidth = Math.min(width, containerWidth) - 48;
 
 	return (
 		<div
 			ref={containerRef}
 			style={{ width }}
-			className="relative flex h-full flex-shrink-0 flex-col border-l border-neutral-200 bg-white"
+			className="relative flex h-full max-w-[85vw] flex-shrink-0 flex-col border-l border-neutral-200 bg-white md:max-w-none"
 		>
-			{/* Resize handle */}
+			{/* Resize handle — hidden on mobile */}
 			<div
-				className={`absolute top-0 left-0 z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-neutral-300 ${
+				className={`absolute top-0 left-0 z-10 hidden h-full w-1.5 cursor-col-resize transition-colors hover:bg-neutral-300 md:block ${
 					dragging ? "bg-neutral-400" : ""
 				}`}
 				onMouseDown={handleMouseDown}
@@ -120,6 +120,16 @@ export function DocumentPanel({
 
 			<Tabs.Root value={activeTab} onValueChange={setActiveTab} className="flex flex-1 flex-col">
 				<Tabs.List className="flex shrink-0 border-b border-neutral-200">
+					{onClose && (
+						<Button
+							variant="ghost"
+							size="icon"
+							className="ml-1 h-8 w-8 flex-shrink-0 md:hidden"
+							onClick={onClose}
+						>
+							<X className="h-4 w-4" />
+						</Button>
+					)}
 					<Tabs.Trigger
 						value="viewer"
 						className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium text-neutral-500 data-[state=active]:text-neutral-900 data-[state=active]:shadow-[inset_0_-2px_0_0_currentColor]"
@@ -237,24 +247,13 @@ export function DocumentPanel({
 				<Tabs.Content value="documents" className="flex flex-1 flex-col data-[state=inactive]:hidden">
 					<ScrollArea className="flex-1">
 						<div className="p-2">
-							{documentsLoading && allDocuments.length === 0 && (
-								<div className="space-y-2 p-2">
-									{[1, 2, 3].map((i) => (
-										<div key={i} className="animate-pulse space-y-1">
-											<div className="h-4 w-3/4 rounded bg-neutral-100" />
-											<div className="h-3 w-1/2 rounded bg-neutral-50" />
-										</div>
-									))}
-								</div>
-							)}
-
-							{!documentsLoading && allDocuments.length === 0 && (
+							{conversationDocs.length === 0 && (
 								<p className="px-2 py-8 text-center text-xs text-neutral-400">
 									No documents uploaded
 								</p>
 							)}
 
-							{allDocuments.map((doc) => (
+							{conversationDocs.map((doc) => (
 								<button
 									type="button"
 									key={doc.id}
@@ -266,7 +265,7 @@ export function DocumentPanel({
 										<p className="truncate text-sm font-medium text-neutral-800">
 											{doc.filename}
 										</p>
-										<p className="mt-0.5 text-xs text-neutral-400">
+										<p className="mt-0.5 truncate text-xs text-neutral-400">
 											{doc.page_count} page
 											{doc.page_count !== 1 ? "s" : ""}
 											{" · "}

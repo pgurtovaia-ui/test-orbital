@@ -5,7 +5,6 @@ import { DocumentPanel } from "./components/DocumentPanel";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { useConversations } from "./hooks/use-conversations";
 import { useDocument } from "./hooks/use-document";
-import { useDocuments } from "./hooks/use-documents";
 import { useMessages } from "./hooks/use-messages";
 
 export default function App() {
@@ -34,8 +33,8 @@ export default function App() {
 		refresh: refreshDocument,
 	} = useDocument(selectedId);
 
-	const { documents: allDocuments, loading: documentsLoading } =
-		useDocuments(conversations);
+	const [sidebarOpen, setSidebarOpen] = useState(false);
+	const [docPanelOpen, setDocPanelOpen] = useState(false);
 
 	const handleSend = useCallback(
 		async (content: string) => {
@@ -60,24 +59,48 @@ export default function App() {
 		await create();
 	}, [create]);
 
+	const handleSelect = useCallback(
+		(id: string) => {
+			select(id);
+			setSidebarOpen(false);
+		},
+		[select],
+	);
+
 	// Page navigation from citation refs — use a counter to allow
 	// clicking the same page ref twice (re-triggers the highlight).
 	const [pageTarget, setPageTarget] = useState<{ page: number; seq: number } | null>(null);
 	const handlePageRef = useCallback((page: number) => {
 		setPageTarget((prev) => ({ page, seq: (prev?.seq ?? 0) + 1 }));
+		setDocPanelOpen(true);
 	}, []);
 
 	return (
 		<TooltipProvider delayDuration={200}>
-			<div className="flex h-screen bg-neutral-50">
-				<ChatSidebar
-					conversations={conversations}
-					selectedId={selectedId}
-					loading={conversationsLoading}
-					onSelect={select}
-					onCreate={handleCreate}
-					onDelete={remove}
-				/>
+			<div className="relative flex h-screen overflow-hidden bg-neutral-50">
+				{/* Mobile sidebar overlay */}
+				{sidebarOpen && (
+					<div
+						className="fixed inset-0 z-30 bg-black/30 md:hidden"
+						onClick={() => setSidebarOpen(false)}
+						onKeyDown={() => {}}
+					/>
+				)}
+
+				<div
+					className={`fixed inset-y-0 left-0 z-40 transform transition-transform duration-200 md:relative md:translate-x-0 md:z-auto ${
+						sidebarOpen ? "translate-x-0" : "-translate-x-full"
+					}`}
+				>
+					<ChatSidebar
+						conversations={conversations}
+						selectedId={selectedId}
+						loading={conversationsLoading}
+						onSelect={handleSelect}
+						onCreate={handleCreate}
+						onDelete={remove}
+					/>
+				</div>
 
 				<ChatWindow
 					messages={messages}
@@ -90,14 +113,31 @@ export default function App() {
 					onSend={handleSend}
 					onUpload={handleUpload}
 					onPageRef={handlePageRef}
+					onToggleSidebar={() => setSidebarOpen((v) => !v)}
+					onToggleDocPanel={() => setDocPanelOpen((v) => !v)}
+					docCount={conversationDocs.length}
 				/>
 
-				<DocumentPanel
-					conversationDocs={conversationDocs}
-					allDocuments={allDocuments}
-					documentsLoading={documentsLoading}
-					targetPage={pageTarget}
-				/>
+				{/* Mobile doc panel overlay */}
+				{docPanelOpen && (
+					<div
+						className="fixed inset-0 z-30 bg-black/30 md:hidden"
+						onClick={() => setDocPanelOpen(false)}
+						onKeyDown={() => {}}
+					/>
+				)}
+
+				<div
+					className={`fixed inset-y-0 right-0 z-40 transform transition-transform duration-200 md:relative md:translate-x-0 md:z-auto ${
+						docPanelOpen ? "translate-x-0" : "translate-x-full"
+					} md:transform-none`}
+				>
+					<DocumentPanel
+						conversationDocs={conversationDocs}
+						targetPage={pageTarget}
+						onClose={() => setDocPanelOpen(false)}
+					/>
+				</div>
 			</div>
 		</TooltipProvider>
 	);

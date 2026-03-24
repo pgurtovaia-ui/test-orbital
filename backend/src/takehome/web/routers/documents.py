@@ -11,7 +11,7 @@ from starlette.responses import FileResponse
 
 from takehome.db.session import get_session
 from takehome.services.conversation import get_conversation
-from takehome.services.document import get_document, upload_document
+from takehome.services.document import get_document, list_all_documents, upload_document
 
 logger = structlog.get_logger()
 
@@ -33,9 +33,39 @@ class DocumentOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class DocumentListItem(BaseModel):
+    id: str
+    conversation_id: str
+    conversation_title: str
+    filename: str
+    page_count: int
+    uploaded_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 # --------------------------------------------------------------------------- #
 # Endpoints
 # --------------------------------------------------------------------------- #
+
+
+@router.get("/api/documents", response_model=list[DocumentListItem])
+async def list_documents_endpoint(
+    session: AsyncSession = Depends(get_session),
+) -> list[DocumentListItem]:
+    """List all documents across all conversations."""
+    documents = await list_all_documents(session)
+    return [
+        DocumentListItem(
+            id=doc.id,
+            conversation_id=doc.conversation_id,
+            conversation_title=doc.conversation.title,
+            filename=doc.filename,
+            page_count=doc.page_count,
+            uploaded_at=doc.uploaded_at,
+        )
+        for doc in documents
+    ]
 
 
 @router.post(

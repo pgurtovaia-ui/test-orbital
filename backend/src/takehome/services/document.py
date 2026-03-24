@@ -8,6 +8,7 @@ import structlog
 from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from takehome.config import settings
 from takehome.db.models import Document
@@ -105,5 +106,16 @@ async def get_documents_for_conversation(
 ) -> list[Document]:
     """Get all documents for a conversation."""
     stmt = select(Document).where(Document.conversation_id == conversation_id).order_by(Document.uploaded_at.asc())
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def list_all_documents(session: AsyncSession) -> list[Document]:
+    """List all documents across all conversations, most recent first."""
+    stmt = (
+        select(Document)
+        .options(selectinload(Document.conversation))
+        .order_by(Document.uploaded_at.desc())
+    )
     result = await session.execute(stmt)
     return list(result.scalars().all())

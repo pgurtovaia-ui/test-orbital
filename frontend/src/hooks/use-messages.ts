@@ -46,6 +46,9 @@ export function useMessages(conversationId: string | null) {
 				role: "user",
 				content,
 				sources_cited: 0,
+				verification_score: null,
+				confidence: null,
+				fact_check_warnings: null,
 				created_at: new Date().toISOString(),
 			};
 
@@ -120,6 +123,9 @@ export function useMessages(conversationId: string | null) {
 						role: "assistant",
 						content: accumulated,
 						sources_cited: 0,
+						verification_score: null,
+						confidence: null,
+						fact_check_warnings: null,
 						created_at: new Date().toISOString(),
 					};
 					setMessages((prev) => [...prev, assistantMessage]);

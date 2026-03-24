@@ -12,6 +12,9 @@ export interface Message {
 	role: "user" | "assistant" | "system";
 	content: string;
 	sources_cited: number;
+	verification_score: number | null;
+	confidence: "high" | "medium" | "low" | null;
+	fact_check_warnings: { claim: string; reason: string }[] | null;
 	created_at: string;
 }
 

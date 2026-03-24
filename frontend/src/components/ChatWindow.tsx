@@ -1,9 +1,10 @@
-import { Loader2 } from "lucide-react";
+import { FileText, Loader2, Menu } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Message } from "../types";
 import { ChatInput } from "./ChatInput";
 import { EmptyState } from "./EmptyState";
 import { MessageBubble, StreamingBubble } from "./MessageBubble";
+import { Button } from "./ui/button";
 
 interface ChatWindowProps {
 	messages: Message[];
@@ -16,6 +17,9 @@ interface ChatWindowProps {
 	onSend: (content: string) => void;
 	onUpload: (file: File) => void;
 	onPageRef?: (page: number) => void;
+	onToggleSidebar?: () => void;
+	onToggleDocPanel?: () => void;
+	docCount?: number;
 }
 
 export function ChatWindow({
@@ -29,6 +33,9 @@ export function ChatWindow({
 	onSend,
 	onUpload,
 	onPageRef,
+	onToggleSidebar,
+	onToggleDocPanel,
+	docCount,
 }: ChatWindowProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -41,14 +48,30 @@ export function ChatWindow({
 		}
 	}, [messagesLength, streamingContent]);
 
+	const mobileBar = (
+		<div className="flex items-center justify-between border-b border-neutral-100 px-2 py-1.5 md:hidden">
+			<Button variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleSidebar}>
+				<Menu className="h-4 w-4" />
+			</Button>
+			{(docCount ?? 0) > 0 && (
+				<Button variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleDocPanel}>
+					<FileText className="h-4 w-4" />
+				</Button>
+			)}
+		</div>
+	);
+
 	// No conversation selected
 	if (!conversationId) {
 		return (
-			<div className="flex flex-1 items-center justify-center bg-neutral-50">
-				<div className="text-center">
-					<p className="text-sm text-neutral-400">
-						Select a conversation or create a new one
-					</p>
+			<div className="flex flex-1 flex-col bg-neutral-50">
+				{mobileBar}
+				<div className="flex flex-1 items-center justify-center">
+					<div className="text-center">
+						<p className="text-sm text-neutral-400">
+							Select a conversation or create a new one
+						</p>
+					</div>
 				</div>
 			</div>
 		);
@@ -57,8 +80,11 @@ export function ChatWindow({
 	// Loading messages
 	if (loading) {
 		return (
-			<div className="flex flex-1 items-center justify-center bg-white">
-				<Loader2 className="h-6 w-6 animate-spin text-neutral-400" />
+			<div className="flex flex-1 flex-col bg-white">
+				{mobileBar}
+				<div className="flex flex-1 items-center justify-center">
+					<Loader2 className="h-6 w-6 animate-spin text-neutral-400" />
+				</div>
 			</div>
 		);
 	}
@@ -67,6 +93,7 @@ export function ChatWindow({
 	if (messages.length === 0 && !streaming) {
 		return (
 			<div className="flex flex-1 flex-col bg-white">
+				{mobileBar}
 				<div className="flex flex-1 items-center justify-center">
 					{hasDocument ? (
 						<div className="text-center">
@@ -89,13 +116,14 @@ export function ChatWindow({
 
 	return (
 		<div className="flex flex-1 flex-col bg-white">
+			{mobileBar}
 			{error && (
 				<div className="mx-4 mt-2 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">
 					{error}
 				</div>
 			)}
 
-			<div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
+			<div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 md:px-6 md:py-4">
 				<div className="mx-auto max-w-2xl space-y-1">
 					{messages.map((message) => (
 						<MessageBubble key={message.id} message={message} onPageRef={onPageRef} />

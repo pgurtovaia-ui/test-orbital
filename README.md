@@ -67,3 +67,11 @@ We've included sample legal documents in `sample-docs/` for testing.
 - `just db-shell` — Open a psql shell
 - `just shell-backend` — Shell into backend container
 - `just logs-backend` — Tail backend logs
+
+### In case you want to check
+
+1. analysis files in the `data/` directory
+
+2. implemented.md - list of features which were implemented
+
+3. improvements.md - list of potential improvements that were not implemented due to time constraints

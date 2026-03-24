@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import datetime
+from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,7 +17,14 @@ from takehome.db.models import Message
 from takehome.db.session import get_session
 from takehome.services.conversation import get_conversation, update_conversation
 from takehome.services.document import get_documents_for_conversation
-from takehome.services.llm import chat_with_document, count_sources_cited, generate_title
+from takehome.services.llm import (
+    chat_with_document,
+    count_sources_cited,
+    extract_confidence,
+    fact_check_response,
+    generate_title,
+    verify_citations,
+)
 
 logger = structlog.get_logger()
 
@@ -33,6 +42,9 @@ class MessageOut(BaseModel):
     role: str
     content: str
     sources_cited: int
+    verification_score: float | None = None
+    confidence: str | None = None
+    fact_check_warnings: list[dict[str, str]] | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -40,6 +52,17 @@ class MessageOut(BaseModel):
 
 class MessageCreate(BaseModel):
     content: str
+
+
+def _parse_warnings(raw: str | None) -> list[dict[str, str]] | None:
+    """Deserialize fact_check_warnings from JSON string to list."""
+    if not raw:
+        return None
+    try:
+        parsed: Any = json.loads(raw)
+        return parsed if isinstance(parsed, list) else None
+    except (json.JSONDecodeError, TypeError):
+        return None
 
 
 # --------------------------------------------------------------------------- #
@@ -76,6 +99,9 @@ async def list_messages(
             role=m.role,
             content=m.content,
             sources_cited=m.sources_cited,
+            verification_score=m.verification_score,
+            confidence=m.confidence,
+            fact_check_warnings=_parse_warnings(m.fact_check_warnings),
             created_at=m.created_at,
         )
         for m in messages
@@ -159,8 +185,18 @@ async def send_message(
             event_data = json.dumps({"type": "content", "content": error_msg})
             yield f"data: {event_data}\n\n"
 
+        # Extract and strip the confidence tag from the response
+        full_response, confidence = extract_confidence(full_response)
+
         # Count sources cited in the full response
         sources = count_sources_cited(full_response)
+
+        # Run citation verification and fact-check in parallel
+        verification_task = verify_citations(full_response, document_text)
+        fact_check_task = fact_check_response(full_response, document_text)
+        verification, warnings = await asyncio.gather(verification_task, fact_check_task)
+        v_score = verification.score if verification.total > 0 else None
+        warnings_json = json.dumps(warnings) if warnings else None
 
         # Save the assistant message to the database.
         # We need a fresh session since the outer one may have been closed.
@@ -172,6 +208,9 @@ async def send_message(
                 role="assistant",
                 content=full_response,
                 sources_cited=sources,
+                verification_score=v_score,
+                confidence=confidence,
+                fact_check_warnings=warnings_json,
             )
             save_session.add(assistant_message)
             await save_session.commit()
@@ -203,6 +242,9 @@ async def send_message(
                         "role": assistant_message.role,
                         "content": assistant_message.content,
                         "sources_cited": assistant_message.sources_cited,
+                        "verification_score": assistant_message.verification_score,
+                        "confidence": assistant_message.confidence,
+                        "fact_check_warnings": warnings or None,
                         "created_at": assistant_message.created_at.isoformat(),
                     },
                 }
